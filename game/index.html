@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Clockwork Conservatory — an escape room</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--brass:#c9a45c;--brass2:#e8cf8f;--ink:#f3e9d2;--dim:#b9a888;--panel:#1c1710;--panel2:#2a2115;--teal:#7fd4c1;--red:#e07856}
+  body{background:#0b0906 radial-gradient(1200px 700px at 50% 30%,#241a0e 0%,#0b0906 65%);color:var(--ink);
+    font-family:Georgia,'Times New Roman',serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:10px 12px 16px}
+  header{width:min(1280px,100%);display:flex;align-items:center;gap:14px;padding:4px 2px 10px}
+  header h1{font-size:19px;letter-spacing:.14em;font-weight:normal;color:var(--brass2);text-transform:uppercase;white-space:nowrap}
+  header h1 small{display:block;font-size:11px;letter-spacing:.32em;color:var(--dim);text-transform:uppercase;margin-top:2px}
+  .locks{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .lockchip{border:1px solid #57451f;background:linear-gradient(180deg,#2e2413,#1d160b);border-radius:999px;
+    padding:5px 9px;font-size:11px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase;white-space:nowrap}
+  .lockchip b{color:var(--red);font-weight:normal}
+  .lockchip.open{border-color:#3f7a68;color:var(--teal)} .lockchip.open b{color:var(--teal)}
+  .stat{font-size:13px;color:var(--dim);letter-spacing:.08em;white-space:nowrap}.stat b{color:var(--ink);font-weight:normal}
+  button{font-family:inherit;cursor:pointer}
+  .hbtn{white-space:nowrap;background:linear-gradient(180deg,#3a2d16,#241a0c);color:var(--brass2);border:1px solid #6b5527;border-radius:8px;
+    padding:7px 13px;font-size:13px;letter-spacing:.08em}
+  .hbtn:hover{border-color:var(--brass);color:#fff2d0}
+  #stage{position:relative;width:min(1280px,100%);aspect-ratio:16/9;border:1px solid #57451f;border-radius:14px;overflow:hidden;
+    box-shadow:0 24px 70px rgba(0,0,0,.75),0 0 0 6px #14100a,0 0 90px rgba(201,164,92,.12)}
+  canvas{width:100%;height:100%;display:block}
+  #tooltip{position:absolute;pointer-events:none;background:rgba(16,12,6,.92);border:1px solid var(--brass);color:var(--brass2);
+    border-radius:7px;padding:4px 10px;font-size:13px;letter-spacing:.06em;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:5}
+  #toast{position:absolute;left:50%;top:18px;transform:translateX(-50%) translateY(-8px);background:rgba(20,15,7,.94);
+    border:1px solid var(--brass);color:#ffeec2;border-radius:10px;padding:9px 18px;font-size:16px;letter-spacing:.05em;
+    opacity:0;transition:all .25s;z-index:6;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #bar{width:min(1280px,100%);display:flex;gap:12px;margin-top:12px;align-items:stretch}
+  #msg{flex:1;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #57451f;border-radius:12px;
+    padding:12px 16px;font-size:16px;line-height:1.45;min-height:74px}
+  #msg .who{color:var(--brass);font-size:11px;letter-spacing:.3em;text-transform:uppercase;display:block;margin-bottom:3px}
+  #inv{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #57451f;border-radius:12px;padding:8px 10px;min-width:340px}
+  #inv .cap{font-size:11px;letter-spacing:.3em;color:var(--dim);text-transform:uppercase;margin:0 2px 6px}
+  #slots{display:flex;gap:8px}
+  .slot{width:58px;height:58px;border:1px solid #4c3c1c;border-radius:10px;background:radial-gradient(circle at 50% 35%,#332712,#171108);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--dim);font-size:9px;letter-spacing:.04em;text-align:center;padding:2px}
+  .slot .ic{font-size:24px;line-height:1;color:var(--brass2)}
+  .slot.full{cursor:pointer}.slot.full:hover{border-color:var(--brass)}
+  .slot.sel{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal),0 0 16px rgba(127,212,193,.35);color:var(--teal)}
+  .overlay{position:absolute;inset:0;background:rgba(5,4,2,.55);display:none;align-items:center;justify-content:center;z-index:10;padding:20px}
+  .overlay.show{display:flex}
+  .card{background:linear-gradient(180deg,#2e2312,#1a130a);border:1px solid var(--brass);border-radius:16px;max-width:640px;width:100%;
+    padding:26px 30px;box-shadow:0 30px 80px rgba(0,0,0,.8);max-height:94%;overflow:auto}
+  .card h2{font-weight:normal;letter-spacing:.12em;color:var(--brass2);font-size:24px;margin-bottom:10px;text-transform:uppercase}
+  .card p{font-size:16px;line-height:1.55;color:var(--ink);margin-bottom:12px}
+  .card p.dim{color:var(--dim);font-size:14px}
+  .card .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .big{background:linear-gradient(180deg,#8a6a2c,#5f4718);color:#fff3d4;border:1px solid var(--brass2);border-radius:10px;
+    padding:12px 22px;font-size:16px;letter-spacing:.1em}
+  .big:hover{filter:brightness(1.15)}
+  .ghost{background:transparent;color:var(--dim);border:1px solid #57451f;border-radius:10px;padding:12px 18px;font-size:15px}
+  .ghost:hover{color:var(--ink);border-color:var(--brass)}
+  #titleCard{text-align:center;background:linear-gradient(180deg,rgba(46,35,18,.96),rgba(22,16,8,.97))}
+  #titleCard .over{letter-spacing:.42em;font-size:12px;color:var(--teal);text-transform:uppercase}
+  #titleCard h2{font-size:44px;line-height:1.12;margin:10px 0 6px;text-transform:none;letter-spacing:.04em}
+  #titleCard .sub{color:var(--dim);font-style:italic;margin-bottom:16px}
+  .pad{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin:14px 0}
+  .pad button{height:54px;font-size:20px;background:linear-gradient(180deg,#3d2f16,#211809);color:var(--brass2);
+    border:1px solid #6b5527;border-radius:10px}
+  .pad button:hover{border-color:var(--brass2);color:#fff}
+  .display{font-family:'Courier New',monospace;font-size:30px;letter-spacing:.34em;text-align:center;background:#0d0f0a;
+    border:1px solid #3f7a68;border-radius:10px;color:#9fe8c9;padding:8px 0 8px .34em;text-shadow:0 0 12px rgba(127,212,193,.8);white-space:nowrap}
+  .locks3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:6px}
+  .lockbox{border:1px solid #57451f;border-radius:12px;padding:14px;background:rgba(0,0,0,.25);text-align:center}
+  .lockbox h3{font-weight:normal;letter-spacing:.18em;font-size:13px;color:var(--dim);text-transform:uppercase;margin-bottom:10px}
+  .lockbox.done{border-color:#3f7a68}.lockbox.done h3{color:var(--teal)}
+  .lockbox .state{font-size:13px;color:var(--red);letter-spacing:.14em;margin-top:8px;text-transform:uppercase}
+  .lockbox.done .state{color:var(--teal)}
+  .rings{display:flex;gap:8px;justify-content:center}
+  .ring{width:56px;height:72px;border-radius:10px;border:1px solid #6b5527;background:radial-gradient(circle at 50% 30%,#43341a,#1c1408);
+    color:var(--brass2);font-size:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .ring small{font-size:9px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+  .ring:hover{border-color:var(--brass2)}
+  .keyslot{font-size:52px;color:var(--brass);line-height:1.1}
+  ul.journal{list-style:none;font-size:15px;line-height:1.5}
+  ul.journal li{padding:5px 0;border-bottom:1px dashed #43341a;color:var(--dim)}
+  ul.journal li.done{color:var(--teal)} ul.journal li.now{color:var(--ink)}
+  ul.journal li b{font-weight:normal;color:var(--brass)}
+  .stars{font-size:40px;color:var(--brass2);letter-spacing:.2em;text-align:center;text-shadow:0 0 24px rgba(232,207,143,.6)}
+  kbd{background:#0d0a05;border:1px solid #57451f;border-bottom-width:2px;border-radius:5px;padding:1px 7px;font-family:inherit;font-size:13px}
+  @media(max-width:900px){header h1{font-size:16px}.locks{display:none}#bar{flex-direction:column}#inv{min-width:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>The Clockwork Conservatory<small>an escape room in one frame</small></h1>
+  <div class="locks">
+    <span class="lockchip" id="chipKeypad">Keypad <b>locked</b></span>
+    <span class="lockchip" id="chipDial">Dial <b>locked</b></span>
+    <span class="lockchip" id="chipKey">Brass key <b>locked</b></span>
+  </div>
+  <span class="stat">⏱ <b id="clock">00:00</b></span>
+  <span class="stat">Score <b id="score">10000</b></span>
+  <button class="hbtn" id="btnHint">Hint (H)</button>
+  <button class="hbtn" id="btnJournal">Journal (J)</button>
+  <button class="hbtn" id="btnSound">Sound (M)</button>
+</header>
+
+<div id="stage">
+  <canvas id="cv" width="1280" height="720"></canvas>
+  <div id="tooltip"></div>
+  <div id="toast"></div>
+
+  <div class="overlay" id="ovTitle"><div class="card" id="titleCard">
+    <div class="over">You wake beneath the glass roof</div>
+    <h2>The Clockwork<br>Conservatory</h2>
+    <p class="sub">Moonlight, brass, and a door with three locks.<br>Everything you need is already in this room — some of it hidden in plain sight.</p>
+    <p>Search the room, gather what you find, and open the <b>keypad</b>, the <b>symbol dial</b> and the <b>brass-key lock</b> before the conservatory clock strikes thirteen.</p>
+    <div class="row" style="justify-content:center">
+      <button class="big" id="btnStart">Begin the escape</button>
+      <button class="ghost" id="btnHow">How to play</button>
+    </div>
+    <p class="dim" style="margin-top:14px">Mouse to search · <kbd>1</kbd>–<kbd>6</kbd> select item · <kbd>H</kbd> hint · <kbd>J</kbd> journal · <kbd>Esc</kbd> close</p>
+  </div></div>
+
+  <div class="overlay" id="ovCard"><div class="card">
+    <h2 id="cardTitle"></h2><div id="cardBody"></div>
+    <div class="row" id="cardBtns"></div>
+  </div></div>
+
+  <div class="overlay" id="ovDoor"><div class="card" style="max-width:860px">
+    <h2>The Conservatory Door</h2>
+    <p class="dim">Three locks, three different answers. Each one you open stays open.</p>
+    <div class="locks3">
+      <div class="lockbox" id="boxKeypad"><h3>Ⅰ · Keypad</h3>
+        <div class="display" id="doorDisp">····</div>
+        <div class="pad" id="doorPad"></div>
+        <div class="state" id="stKeypad">locked</div></div>
+      <div class="lockbox" id="boxDial"><h3>Ⅱ · Symbol dial</h3>
+        <div class="rings" id="rings"></div>
+        <p class="dim" style="margin-top:10px">Click a ring to turn it.<br>The green shelf remembers the order.</p>
+        <button class="ghost" id="btnDialTry" style="margin-top:6px">Try the dial</button>
+        <div class="state" id="stDial">locked</div></div>
+      <div class="lockbox" id="boxKey"><h3>Ⅲ · Brass key</h3>
+        <div class="keyslot">⚷</div>
+        <p class="dim" id="keyHint">A heavy keyhole, green with age. It wants a brass key.</p>
+        <button class="ghost" id="btnUseKey" style="margin-top:6px">Use the brass key</button>
+        <div class="state" id="stKey">locked</div></div>
+    </div>
+    <div class="row"><button class="ghost" data-close="ovDoor">Step back (Esc)</button></div>
+  </div></div>
+
+  <div class="overlay" id="ovSafe"><div class="card" style="max-width:420px;text-align:center">
+    <h2>The Wall Safe</h2>
+    <p class="dim">Four brass wheels of digits. The clock knows the combination — if it ever tells the time again.</p>
+    <div class="display" id="safeDisp">····</div>
+    <div class="pad" id="safePad"></div>
+    <div class="row" style="justify-content:center"><button class="ghost" data-close="ovSafe">Step back (Esc)</button></div>
+  </div></div>
+
+  <div class="overlay" id="ovEnd"><div class="card" style="text-align:center">
+    <div class="over" style="letter-spacing:.42em;font-size:12px;color:var(--teal);text-transform:uppercase">The third lock sighs open</div>
+    <h2 style="font-size:38px;text-transform:none;margin-top:8px">You Escaped 🌙</h2>
+    <div class="stars" id="endStars">★★★</div>
+    <p id="endText"></p>
+    <div class="row" style="justify-content:center">
+      <button class="big" id="btnAgain">Play again</button>
+    </div>
+  </div></div>
+</div>
+
+<div id="bar">
+  <div id="msg"><span class="who">The room</span><span id="msgText">Moonlight through the glass roof. A locked door, a stopped clock, and the smell of rain on leaves.</span></div>
+  <div id="inv"><div class="cap">Inventory — click to select</div><div id="slots"></div></div>
+</div>
+
+<script>
+'use strict';
+/* The Clockwork Conservatory — a complete one-frame escape room.
+   Three locks, one interlocking chain:
+   rug -> iron key -> desk drawer -> screwdriver -> vent -> crank ->
+   grandfather clock (time = safe code, compartment = UV torch) ->
+   safe -> brass key;  painting + UV -> keypad code (hidden in plain sight);
+   green bookshelf spines -> symbol-dial order. */
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const W=1280,H=720;
+const params=new URLSearchParams(location.search);
+const SHOT=params.get('shot')||'';
+
+const ITEMS={
+  ironKey:{icon:'🗝',name:'Iron key'},
+  screwdriver:{icon:'🪛',name:'Screwdriver'},
+  crank:{icon:'⚙',name:'Crank handle'},
+  uvTorch:{icon:'🔦',name:'UV torch'},
+  brassKey:{icon:'🔑',name:'Brass key'},
+  note:{icon:'📜',name:'Torn note'},
+};
+const SYMBOLS=[['leaf','🍃'],['moon','☾'],['gear','⚙'],['star','★'],['drop','💧'],['sun','☀']];
+const DIAL_ANSWER=['leaf','moon','gear'];
+const SAFE_CODE='1147', DOOR_CODE='4729';
+
+let S;
+function freshState(){return{
+  started:false,escaped:false,t0:0,elapsed:0,hints:0,score:10000,
+  inv:[],selected:null,
+  rugLifted:false,drawerOpen:false,ventOpen:false,crankIn:false,clockTurns:0,clockRunning:false,
+  safeOpen:false,uvSeen:false,booksSeen:false,paintingSeen:false,plantSeen:false,windowSeen:false,
+  locks:{keypad:false,dial:false,key:false},dial:['star','sun','drop'],
+  doorEntry:'',safeEntry:'',hintTier:{},foundClues:[],
+};}
+S=freshState();
+
+/* ---------- sound: tiny WebAudio synth, no assets ---------- */
+let AC=null,muted=false;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function tone(f,dur,type,vol,when,slide){
+  if(muted||!audio())return;const t=AC.currentTime+(when||0);
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(f,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.12,t+.012);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur+.05);
+}
+const sClick=()=>tone(660,.07,'triangle',.06);
+const sPickup=()=>{[523,659,784].forEach((f,i)=>tone(f,.16,'triangle',.1,i*.07));};
+const sUnlock=()=>{tone(196,.22,'square',.07);tone(392,.3,'triangle',.12,.1);tone(587,.42,'sine',.12,.2);};
+const sError=()=>tone(150,.28,'sawtooth',.07,0,110);
+const sBeep=n=>tone(700+n*40,.09,'square',.05);
+const sChime=()=>{[1046,880,659,880].forEach((f,i)=>tone(f,.7,'sine',.1,i*.34));};
+const sCreak=()=>tone(90,.5,'sawtooth',.045,0,60);
+const sFanfare=()=>{[523,659,784,1046,784,1046].forEach((f,i)=>tone(f,.5,'triangle',.12,i*.16));};
+
+/* ---------- helpers ---------- */
+function say(text,who){$('msgText').textContent=text;document.querySelector('#msg .who').textContent=who||'The room';}
+let toastTimer=0;
+function toast(text){const t=$('toast');t.textContent=text;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600);}
+function has(id){return S.inv.includes(id);}
+function give(id){if(!has(id)){S.inv.push(id);renderInv();toast('Picked up: '+ITEMS[id].name);sPickup();}}
+function fmt(sec){const m=Math.floor(sec/60),s=Math.floor(sec%60);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
+function currentScore(){return Math.max(500,10000-Math.floor(S.elapsed)*4-S.hints*250);}
+function renderInv(){
+  const box=$('slots');box.innerHTML='';
+  for(let i=0;i<6;i++){const id=S.inv[i];const d=document.createElement('div');
+    d.className='slot'+(id?' full':'')+(S.selected===id&&id?' sel':'');
+    d.innerHTML=id?`<span class="ic">${ITEMS[id].icon}</span>${ITEMS[id].name}`:'·';
+    if(id)d.title=ITEMS[id].name+' — click to select, then click where to use it';
+    d.onclick=()=>{if(!id)return;audio();sClick();
+      S.selected=S.selected===id?null:id;renderInv();
+      say(S.selected?ITEMS[id].name+' in hand. Now click where it belongs.':'You put the '+ITEMS[id].name.toLowerCase()+' away.','Inventory');};
+    box.appendChild(d);}
+}
+function renderLocks(){
+  const map=[['chipKeypad','keypad'],['chipDial','dial'],['chipKey','key']];
+  for(const [el,k] of map){const c=$(el);c.classList.toggle('open',S.locks[k]);
+    c.querySelector('b').textContent=S.locks[k]?'open ✓':'locked';}
+  for(const [box,st,k] of [['boxKeypad','stKeypad','keypad'],['boxDial','stDial','dial'],['boxKey','stKey','key']]){
+    $(box).classList.toggle('done',S.locks[k]);$(st).textContent=S.locks[k]?'open ✓':'locked';}
+}
+function openOv(id){$(id).classList.add('show');}
+function closeOv(id){$(id).classList.remove('show');}
+function closeAll(){document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('show'));}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{sClick();closeOv(b.dataset.close);});
+
+function card(title,html,buttons){
+  $('cardTitle').textContent=title;$('cardBody').innerHTML=html;
+  const row=$('cardBtns');row.innerHTML='';
+  (buttons||[{label:'Step back',fn:()=>closeOv('ovCard')}]).forEach(b=>{
+    const btn=document.createElement('button');btn.className=b.big?'big':'ghost';btn.textContent=b.label;
+    btn.onclick=()=>{audio();sClick();b.fn&&b.fn();};row.appendChild(btn);});
+  openOv('ovCard');
+}
+
+/* ---------- scene painting (canvas 2D, all original art) ---------- */
+let hover=null,animT=0;
+const dust=Array.from({length:70},(_,i)=>({x:(i*173)%1280,y:(i*97)%620+40,r:1+(i%3)*.7,s:.12+(i%5)*.05,ph:i}));
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+function grad(x,y,w,h,stops){const g=ctx.createLinearGradient(x,y,x,y+h);
+  stops.forEach(s=>g.addColorStop(s[0],s[1]));ctx.fillStyle=g;ctx.fillRect(x,y,w,h);}
+function poly(pts,fill){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+  ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
+function glow(x,y,r,color,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)');ctx.save();ctx.globalAlpha=a;
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore();}
+
+function drawRoom(){
+  // walls + glass roof hint
+  grad(0,0,W,H,[[0,'#2b2114'],[.55,'#3a2c19'],[1,'#191008']]);
+  poly([[0,0],[150,60],[150,540],[0,720]],'#241a0e');
+  poly([[1280,0],[1130,60],[1130,540],[1280,720]],'#20160c');
+  grad(150,60,980,480,[[0,'#4a3a20'],[.6,'#3d2f1a'],[1,'#2e2110']]);
+  // wallpaper diamonds
+  ctx.strokeStyle='rgba(201,164,92,.13)';ctx.lineWidth=1;
+  for(let x=180;x<1130;x+=46){ctx.beginPath();ctx.moveTo(x,60);ctx.lineTo(x-60,540);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x,60);ctx.lineTo(x+60,540);ctx.stroke();}
+  // wainscot
+  ctx.fillStyle='#241809';ctx.fillRect(150,470,980,70);
+  ctx.fillStyle='#c9a45c';ctx.fillRect(150,466,980,4);
+  for(let x=185;x<1100;x+=92){ctx.strokeStyle='rgba(201,164,92,.35)';ctx.strokeRect(x,484,64,42);}
+  // glass roof beams + moon shaft
+  ctx.strokeStyle='rgba(160,200,220,.35)';ctx.lineWidth=3;
+  for(let i=0;i<6;i++){ctx.beginPath();ctx.moveTo(120+i*210,0);ctx.lineTo(300+i*150,64);ctx.stroke();}
+  const shaft=ctx.createLinearGradient(660,80,520,560);
+  shaft.addColorStop(0,'rgba(190,220,255,.20)');shaft.addColorStop(1,'rgba(190,220,255,0)');
+  poly([[620,90],[790,90],[880,560],[470,560]],shaft);
+  // floor planks in perspective
+  poly([[0,720],[150,540],[1130,540],[1280,720]],'#2a1c0d');
+  for(let i=0;i<=12;i++){const x=150+i*(980/12);ctx.strokeStyle='rgba(0,0,0,.45)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(x,540);ctx.lineTo(x+(x-640)*.55,720);ctx.stroke();}
+  for(let i=0;i<5;i++){const y=560+i*i*9+i*16;ctx.strokeStyle='rgba(0,0,0,.35)';
+    ctx.beginPath();ctx.moveTo(150-(y-540)*.8,y);ctx.lineTo(1130+(y-540)*.8,y);ctx.stroke();}
+  glow(640,300,560,'rgba(255,205,120,.55)',.16);
+}
+function drawRug(){
+  poly([[400,612],[880,612],[960,700],[320,700]],'#5e2430');
+  poly([[430,622],[850,622],[910,690],[370,690]],'#74303e');
+  poly([[500,636],[780,636],[820,678],[460,678]],'#5e2430');
+  ctx.strokeStyle='#c9a45c';ctx.lineWidth=2;
+  poly([[430,622],[850,622],[910,690],[370,690]],'rgba(0,0,0,0)');ctx.stroke();
+  ctx.fillStyle='#c9a45c';ctx.font='20px Georgia';ctx.textAlign='center';
+  ctx.fillText('❦',640,664);
+  if(S.rugLifted){ // lifted corner + dust outline where the key lay
+    poly([[320,700],[430,622],[470,700]],'#8a4250');
+    ctx.strokeStyle='rgba(232,207,143,.7)';ctx.setLineDash([5,5]);
+    ctx.beginPath();ctx.ellipse(452,668,34,12,0,0,7);ctx.stroke();ctx.setLineDash([]);
+  }else{
+    poly([[320,700],[400,640],[452,700]],'#6d2c3a');
+    ctx.fillStyle='rgba(255,240,200,.85)';ctx.font='15px Georgia';
+    ctx.fillText('✦',398,676);
+  }
+}
+function drawWindow(){
+  const x=622,y=96,w=158,h=292;
+  ctx.save();
+  ctx.beginPath();ctx.moveTo(x,y+h);ctx.lineTo(x,y+70);ctx.quadraticCurveTo(x+w/2,y-46,x+w,y+70);
+  ctx.lineTo(x+w,y+h);ctx.closePath();ctx.clip();
+  grad(x,y-40,w,h+40,[[0,'#0d1b33'],[.6,'#17304f'],[1,'#24425e']]);
+  for(let i=0;i<46;i++){const sx=x+((i*61)%w),sy=y+((i*37)%230);
+    ctx.fillStyle=`rgba(255,255,240,${.35+.6*Math.abs(Math.sin(animT*.7+i))})`;
+    ctx.fillRect(sx,sy,2,2);}
+  glow(x+104,y+74,86,'rgba(220,235,255,.9)',.75);
+  ctx.fillStyle='#f4ecd2';ctx.beginPath();ctx.arc(x+104,y+74,30,0,7);ctx.fill();
+  ctx.fillStyle='rgba(190,180,150,.5)';
+  [[-10,-6,6],[12,10,4],[4,-16,3]].forEach(c=>{ctx.beginPath();ctx.arc(x+104+c[0],y+74+c[1],c[2],0,7);ctx.fill();});
+  // distant rooftops + a lit tower clock
+  poly([[x,y+h],[x,y+h-52],[x+44,y+h-78],[x+86,y+h-48],[x+120,y+h-84],[x+w,y+h-56],[x+w,y+h]],'#0a1420');
+  ctx.fillStyle='#ffd98a';[[26,-40],[58,-30],[132,-44],[104,-24]].forEach(p=>ctx.fillRect(x+p[0],y+h+p[1],6,8));
+  ctx.restore();
+  ctx.strokeStyle='#171006';ctx.lineWidth=10;
+  ctx.beginPath();ctx.moveTo(x,y+h);ctx.lineTo(x,y+70);ctx.quadraticCurveTo(x+w/2,y-46,x+w,y+70);
+  ctx.lineTo(x+w,y+h);ctx.stroke();
+  ctx.strokeStyle='#3a2a12';ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(x+w/2,y-8);ctx.lineTo(x+w/2,y+h);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x,y+150);ctx.lineTo(x+w,y+150);ctx.stroke();
+  ctx.fillStyle='#241809';ctx.fillRect(x-14,y+h,w+28,14);
+  // trailing plant on the sill
+  ctx.strokeStyle='#3f6b46';ctx.lineWidth=3;
+  for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(x+18+i*30,y+h+8);
+    ctx.quadraticCurveTo(x+6+i*32,y+h+44,x+22+i*28,y+h+66+((i*23)%26));ctx.stroke();
+    ctx.fillStyle='#4d8257';ctx.beginPath();ctx.ellipse(x+22+i*28,y+h+66+((i*23)%26),8,5,i,0,7);ctx.fill();}
+}
+function drawPainting(){
+  const x=404,y=128,w=178,h=172;
+  ctx.fillStyle='#171006';ctx.fillRect(x-10,y-10,w+20,h+20);
+  ctx.strokeStyle='#c9a45c';ctx.lineWidth=3;ctx.strokeRect(x-10,y-10,w+20,h+20);
+  grad(x,y,w,h,[[0,'#13283e'],[.7,'#1d3a52'],[1,'#2c4a5e']]);
+  // painted hills, observatory, constellations (clue hidden in plain sight)
+  poly([[x,y+h],[x+40,y+96],[x+96,y+122],[x+140,y+92],[x+w,y+118],[x+w,y+h]],'#16281e');
+  ctx.fillStyle='#e8dcc0';ctx.fillRect(x+118,y+96,34,30);
+  ctx.beginPath();ctx.arc(x+135,y+96,19,Math.PI,0);ctx.fillStyle='#8a6a2c';ctx.fill();
+  ctx.fillStyle='#ffd98a';ctx.fillRect(x+130,y+108,9,12);
+  ctx.fillStyle='#f4ecd2';ctx.beginPath();ctx.arc(x+36,y+34,13,0,7);ctx.fill();
+  const stars=[[58,26],[82,44],[104,30],[70,66],[122,58],[148,34],[40,84],[160,80]];
+  ctx.strokeStyle='rgba(220,235,255,.55)';ctx.lineWidth=1;ctx.beginPath();
+  stars.forEach((s,i)=>i?ctx.lineTo(x+s[0],y+s[1]):ctx.moveTo(x+s[0],y+s[1]));ctx.stroke();
+  stars.forEach(s=>{ctx.fillStyle='#fffbe8';ctx.beginPath();ctx.arc(x+s[0],y+s[1],2.6,0,7);ctx.fill();});
+  if(S.uvSeen){ // UV ink: the keypad code glows over the painted sky
+    ctx.save();ctx.shadowColor='#b48cff';ctx.shadowBlur=16;
+    ctx.fillStyle='#d9c2ff';ctx.font='bold 44px Georgia';ctx.textAlign='center';
+    ctx.fillText('4 7 2 9',x+w/2,y+78);ctx.restore();
+  }
+  ctx.fillStyle='#c9a45c';ctx.font='italic 13px Georgia';ctx.textAlign='center';
+  ctx.fillText('“The Observatory, by moonlight”',x+w/2,y+h+30);
+}
+function drawBookshelf(){
+  const x=176,y=140,w=196,h=392;
+  ctx.fillStyle='#1d1206';ctx.fillRect(x-8,y-14,w+16,h+22);
+  ctx.fillStyle='#33200e';ctx.fillRect(x,y,w,h);
+  const spineCols=['#6e2f2f','#2f4a6e','#3f6b46','#7a5a24','#54386e','#8a4a2c','#2c5e5a','#71455e'];
+  for(let shelf=0;shelf<4;shelf++){
+    const sy=y+18+shelf*96;let bx=x+12;
+    for(let i=0;i<9;i++){
+      const bw=15+((i*7+shelf*3)%8),bh=62+((i*11+shelf*5)%14);
+      const special=shelf===1&&(i===2||i===5||i===7); // the green-shelf symbol books
+      ctx.fillStyle=special?'#2e6b4f':spineCols[(i+shelf*3)%spineCols.length];
+      ctx.fillRect(bx,sy+76-bh,bw,bh);
+      ctx.fillStyle='rgba(232,207,143,.75)';ctx.fillRect(bx+2,sy+76-bh+7,bw-4,2);ctx.fillRect(bx+2,sy+68,bw-4,2);
+      if(special){ctx.fillStyle='#ffeec2';ctx.font='13px Georgia';ctx.textAlign='center';
+        ctx.fillText(['🍃','☾','⚙'][[2,5,7].indexOf(i)],bx+bw/2,sy+44);}
+      bx+=bw+3;if(bx>x+w-24)break;
+    }
+    ctx.fillStyle='#241809';ctx.fillRect(x+4,sy+76,w-8,9);
+  }
+  // globe + candle on top
+  ctx.fillStyle='#2c5e7a';ctx.beginPath();ctx.arc(x+42,y-34,24,0,7);ctx.fill();
+  ctx.fillStyle='#4d8257';ctx.beginPath();ctx.ellipse(x+34,y-40,13,8,.6,0,7);ctx.fill();
+  ctx.beginPath();ctx.ellipse(x+52,y-26,10,6,-.4,0,7);ctx.fill();
+  ctx.strokeStyle='#c9a45c';ctx.beginPath();ctx.arc(x+42,y-34,27,.4,2.6);ctx.stroke();
+  glow(x+152,y-44,52,'rgba(255,190,90,.9)',.5+.1*Math.sin(animT*9));
+  ctx.fillStyle='#e8dcc0';ctx.fillRect(x+147,y-36,10,24);
+  ctx.fillStyle='#ffca6a';ctx.beginPath();ctx.ellipse(x+152,y-44,4.5,8+Math.sin(animT*11)*1.4,0,0,7);ctx.fill();
+}
+function drawClock(){
+  const x=812,y=138,w=92,h=404;
+  ctx.fillStyle='#1d1206';rr(x-8,y-16,w+16,h+24,10);ctx.fill();
+  grad(x,y,w,h,[[0,'#4a2f14'],[1,'#2c1c0a']]);
+  ctx.fillStyle='#c9a45c';ctx.beginPath();ctx.arc(x+w/2,y-24,9,0,7);ctx.fill();
+  // face
+  ctx.fillStyle='#f0e4c4';ctx.beginPath();ctx.arc(x+w/2,y+52,40,0,7);ctx.fill();
+  ctx.strokeStyle='#8a6a2c';ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle='#3a2a12';ctx.font='13px Georgia';ctx.textAlign='center';
+  ['XII','III','VI','IX'].forEach((n,i)=>{const a=i*Math.PI/2-Math.PI/2;
+    ctx.fillText(n,x+w/2+Math.cos(a)*29,y+57+Math.sin(a)*29);});
+  const mins=S.clockRunning?47:0,hrs=S.clockRunning?11:12;
+  const ha=((hrs%12)+mins/60)/12*Math.PI*2-Math.PI/2,ma=mins/60*Math.PI*2-Math.PI/2;
+  ctx.strokeStyle='#241809';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+w/2,y+52);
+  ctx.lineTo(x+w/2+Math.cos(ha)*21,y+52+Math.sin(ha)*21);ctx.stroke();
+  ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+w/2,y+52);
+  ctx.lineTo(x+w/2+Math.cos(ma)*31,y+52+Math.sin(ma)*31);ctx.stroke();
+  ctx.fillStyle='#8a6a2c';ctx.beginPath();ctx.arc(x+w/2,y+52,4,0,7);ctx.fill();
+  if(S.clockRunning){ctx.fillStyle='#7fd4c1';ctx.font='bold 15px Georgia';
+    ctx.fillText('11:47',x+w/2,y+112);}
+  // glass pendulum case
+  ctx.fillStyle='rgba(160,200,220,.14)';ctx.fillRect(x+14,y+128,w-28,190);
+  ctx.strokeStyle='#171006';ctx.lineWidth=3;ctx.strokeRect(x+14,y+128,w-28,190);
+  const swing=S.clockRunning?Math.sin(animT*2.6)*.21:.06;
+  const px=x+w/2+Math.sin(swing)*118,py=y+140+Math.cos(swing)*118;
+  ctx.strokeStyle='#c9a45c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+w/2,y+140);ctx.lineTo(px,py);ctx.stroke();
+  const pg=ctx.createRadialGradient(px-6,py-6,2,px,py,24);
+  pg.addColorStop(0,'#ffe9ad');pg.addColorStop(1,'#8a6a2c');ctx.fillStyle=pg;
+  ctx.beginPath();ctx.arc(px,py,23,0,7);ctx.fill();
+  ctx.fillStyle='#5f4718';ctx.font='17px Georgia';ctx.fillText('☾',px,py+6);
+  // crank socket / inserted crank + secret compartment
+  if(S.crankIn){ctx.strokeStyle='#e8cf8f';ctx.lineWidth=5;ctx.beginPath();
+    ctx.moveTo(x+w+2,y+210);ctx.lineTo(x+w+26,y+210);ctx.lineTo(x+w+26,y+236);ctx.stroke();
+    ctx.fillStyle='#8a4a2c';rr(x+w+19,y+232,14,22,6);ctx.fill();}
+  else{ctx.fillStyle='#120c04';ctx.beginPath();ctx.arc(x+w+1,y+210,7,0,7);ctx.fill();
+    ctx.strokeStyle='#c9a45c';ctx.lineWidth=2;ctx.stroke();}
+  ctx.fillStyle=S.clockRunning?'#120c04':'#33200e';ctx.fillRect(x+16,y+332,w-32,52);
+  ctx.strokeStyle='#c9a45c';ctx.lineWidth=2;ctx.strokeRect(x+16,y+332,w-32,52);
+  if(S.clockRunning&&!has('uvTorch')){ctx.font='24px Georgia';ctx.fillText('🔦',x+w/2,y+368);}
+}
+function drawDoor(){
+  const x=958,y=118,w=168,h=424;
+  ctx.fillStyle='#120c04';ctx.fillRect(x-14,y-18,w+28,h+26);
+  if(S.escaped){
+    const g=ctx.createLinearGradient(x,y,x+w,y+h);
+    g.addColorStop(0,'#fff3cf');g.addColorStop(.6,'#bfe3d8');g.addColorStop(1,'#7fb8a4');
+    ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+    ctx.fillStyle='#3f6b46';ctx.beginPath();ctx.ellipse(x+26,y+h-16,62,44,.2,0,7);ctx.fill();
+    ctx.beginPath();ctx.ellipse(x+w-20,y+h-10,56,52,-.2,0,7);ctx.fill();
+    ctx.fillStyle='#4d8257';ctx.beginPath();ctx.ellipse(x+w-44,y+h-34,34,26,0,0,7);ctx.fill();
+    poly([[x+58,y+h],[x+104,y+h],[x+92,y+150],[x+72,y+150]],'rgba(255,243,207,.55)');
+    poly([[x,y],[x+64,y+26],[x+64,y+h-16],[x,y+h]],'#2c1c0a'); // door swung open
+    glow(x+w/2,y+180,240,'rgba(255,240,190,.95)',.8);
+  }else{
+    grad(x,y,w,h,[[0,'#3d5a4a'],[1,'#24382c']]);
+    ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=3;
+    for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(x+i*w/4,y);ctx.lineTo(x+i*w/4,y+h);ctx.stroke();}
+    [[26,34],[26,190],[92,34],[92,190]].forEach(p=>{ctx.strokeStyle='#c9a45c';ctx.lineWidth=2;
+      ctx.strokeRect(x+p[0],y+p[1],50,128);});
+    // round window with moon
+    ctx.fillStyle='#17304f';ctx.beginPath();ctx.arc(x+w/2,y+74,30,0,7);ctx.fill();
+    ctx.strokeStyle='#c9a45c';ctx.lineWidth=4;ctx.stroke();
+    ctx.fillStyle='#f4ecd2';ctx.beginPath();ctx.arc(x+w/2+10,y+64,11,0,7);ctx.fill();
+    ctx.strokeStyle='#c9a45c';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(x+w/2-30,y+74);ctx.lineTo(x+w/2+30,y+74);ctx.stroke();
+    // the three locks, big and readable
+    const locks=[['keypad','⌨','KEYPAD'],['dial','☾','DIAL'],['key','⚷','BRASS KEY']];
+    locks.forEach((L,i)=>{const ly=y+168+i*82,open=S.locks[L[0]];
+      ctx.fillStyle=open?'#1e4034':'#1a130a';rr(x+22,ly,w-44,64,10);ctx.fill();
+      ctx.strokeStyle=open?'#7fd4c1':'#c9a45c';ctx.lineWidth=2.5;ctx.stroke();
+      ctx.fillStyle=open?'#7fd4c1':'#e8cf8f';ctx.font='28px Georgia';ctx.textAlign='center';
+      ctx.fillText(open?'✓':L[1],x+52,ly+42);
+      ctx.font='bold 15px Georgia';ctx.textAlign='left';ctx.fillText(L[2],x+78,ly+30);
+      ctx.font='12px Georgia';ctx.fillStyle=open?'#7fd4c1':'#e07856';
+      ctx.fillText(open?'OPEN':'LOCKED',x+78,ly+50);});
+    ctx.fillStyle='#c9a45c';ctx.beginPath();ctx.arc(x+18,y+300,8,0,7);ctx.fill();
+  }
+  ctx.fillStyle='#241809';ctx.fillRect(x-20,y+h+6,w+40,14);
+}
+function drawDesk(){
+  const x=392,y=452;
+  // safe tucked left of desk
+  ctx.fillStyle='#20262a';rr(706,448,88,96,8);ctx.fill();
+  ctx.strokeStyle='#8a9aa2';ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle='#39434a';ctx.beginPath();ctx.arc(750,486,24,0,7);ctx.fill();
+  ctx.strokeStyle='#c9a45c';ctx.lineWidth=3;ctx.stroke();
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();
+    ctx.moveTo(750+Math.cos(a)*14,486+Math.sin(a)*14);ctx.lineTo(750+Math.cos(a)*21,486+Math.sin(a)*21);ctx.stroke();}
+  ctx.fillStyle=S.safeOpen?'#7fd4c1':'#e07856';ctx.font='bold 12px Georgia';ctx.textAlign='center';
+  ctx.fillText(S.safeOpen?'SAFE OPEN':'SAFE',750,530);
+  if(S.safeOpen&&!has('brassKey')){ctx.font='26px Georgia';ctx.fillText('🔑',750,492);}
+  // desk body
+  grad(x,y,300,26,[[0,'#5a3d1c'],[1,'#3d2810']]);
+  ctx.fillStyle='#33200e';ctx.fillRect(x+10,y+26,280,86);
+  ctx.fillStyle='#241809';ctx.fillRect(x+18,y+112,22,44);ctx.fillRect(x+260,y+112,22,44);
+  // drawer
+  const dy=S.drawerOpen?16:0;
+  ctx.fillStyle=S.drawerOpen?'#120c04':'#43301a';ctx.fillRect(x+92,y+38+dy,116,44);
+  ctx.strokeStyle='#c9a45c';ctx.lineWidth=2;ctx.strokeRect(x+92,y+38+dy,116,44);
+  ctx.fillStyle='#e8cf8f';ctx.beginPath();ctx.arc(x+150,y+60+dy,6,0,7);ctx.fill();
+  if(!S.drawerOpen){ctx.font='15px Georgia';ctx.fillText('⚷',x+150,y+52);}
+  // papers, ink, magnifier, lamp
+  ctx.fillStyle='#e8dcc0';ctx.save();ctx.translate(x+66,y+16);ctx.rotate(-.12);ctx.fillRect(-34,-12,68,24);ctx.restore();
+  ctx.strokeStyle='rgba(58,42,18,.6)';for(let i=0;i<3;i++){ctx.beginPath();
+    ctx.moveTo(x+40,y+10+i*7);ctx.lineTo(x+92,y+6+i*7);ctx.stroke();}
+  ctx.fillStyle='#1d2a3a';ctx.fillRect(x+196,y+2,16,20);
+  ctx.strokeStyle='#c9a45c';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+238,y+12,13,0,7);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+247,y+22);ctx.lineTo(x+262,y+34);ctx.stroke();
+  glow(x+30,y-52,120,'rgba(255,196,100,.95)',.55+.06*Math.sin(animT*7));
+  ctx.strokeStyle='#8a6a2c';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+30,y+2);ctx.lineTo(x+30,y-40);ctx.stroke();
+  poly([[x+4,y-40],[x+56,y-40],[x+44,y-72],[x+16,y-72]],'#2e6b4f');
+  ctx.fillStyle='#ffd98a';ctx.beginPath();ctx.ellipse(x+30,y-40,24,6,0,0,7);ctx.fill();
+  // teacup steam
+  ctx.fillStyle='#e8dcc0';ctx.beginPath();ctx.ellipse(x+150,y+14,15,7,0,0,Math.PI);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(x+146,y+2);ctx.quadraticCurveTo(x+140+Math.sin(animT*3)*4,y-14,x+148,y-28);ctx.stroke();
+}
+function drawExtras(){
+  // vent (screwdriver target) between clock and door
+  const vx=916,vy=196;
+  ctx.fillStyle=S.ventOpen?'#241a10':'#3a3f42';rr(vx,vy,38,54,5);ctx.fill();
+  if(S.ventOpen){ctx.strokeStyle='#8a9aa2';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(vx+2,vy+54);ctx.lineTo(vx-14,vy+66);ctx.lineTo(vx-14,vy+16);ctx.lineTo(vx+2,vy+4);ctx.stroke();
+    ctx.fillStyle='rgba(232,207,143,.25)';ctx.fillRect(vx+5,vy+5,28,44);}
+  ctx.strokeStyle='#8a9aa2';ctx.lineWidth=2;ctx.stroke();
+  if(!S.ventOpen){ctx.strokeStyle='#14181a';for(let i=0;i<4;i++){ctx.beginPath();
+    ctx.moveTo(vx+6,vy+11+i*11);ctx.lineTo(vx+32,vy+11+i*11);ctx.stroke();}
+    ctx.fillStyle='#c9a45c';[[5,5],[33,5],[5,49],[33,49]].forEach(p=>{ctx.beginPath();ctx.arc(vx+p[0],vy+p[1],2.6,0,7);ctx.fill();});}
+  else if(!has('crank')){ctx.font='24px Georgia';ctx.textAlign='center';ctx.fillText('⚙',vx+19,vy+36);}
+  // monstera plant, foreground left
+  ctx.fillStyle='#7a4a2c';poly([[238,566],[306,566],[294,632],[250,632]],'#7a4a2c');
+  ctx.fillStyle='#8a5a34';ctx.fillRect(232,552,80,18);
+  for(let i=0;i<7;i++){const a=-2.5+i*.42,lx=272+Math.cos(a)*86,ly=552+Math.sin(a)*104;
+    ctx.strokeStyle='#2e5a38';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(272,556);
+    ctx.quadraticCurveTo(272+Math.cos(a)*44,556+Math.sin(a)*56,lx,ly);ctx.stroke();
+    ctx.fillStyle=i%2?'#3f7a4c':'#4d8a58';ctx.save();ctx.translate(lx,ly);ctx.rotate(a+.5);
+    ctx.beginPath();ctx.ellipse(0,0,30,17,0,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(20,50,28,.7)';ctx.lineWidth=2;
+    for(let s=-2;s<3;s++){ctx.beginPath();ctx.moveTo(s*9,-13);ctx.lineTo(s*11,13);ctx.stroke();}
+    ctx.restore();}
+  // hanging fern right of window
+  ctx.strokeStyle='#3f6b46';ctx.lineWidth=2.5;
+  for(let i=0;i<6;i++){ctx.beginPath();ctx.moveTo(112,66);
+    ctx.quadraticCurveTo(84+i*12,116,78+i*14,158+((i*23)%30));ctx.stroke();}
+  ctx.fillStyle='#5a3d1c';ctx.beginPath();ctx.ellipse(112,64,26,13,0,0,7);ctx.fill();
+  // cat asleep on the rug (pure charm, clickable)
+  const cx=760,cy=656+Math.sin(animT*1.6)*1.5;
+  ctx.fillStyle='#3a3230';ctx.beginPath();ctx.ellipse(cx,cy,44,19,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.arc(cx-38,cy-8,17,0,7);ctx.fill();
+  poly([[cx-50,cy-20],[cx-44,cy-34],[cx-36,cy-20]],'#3a3230');
+  poly([[cx-34,cy-22],[cx-26,cy-34],[cx-22,cy-19]],'#3a3230');
+  ctx.strokeStyle='#3a3230';ctx.lineWidth=7;ctx.beginPath();
+  ctx.moveTo(cx+40,cy+4);ctx.quadraticCurveTo(cx+72,cy-8+Math.sin(animT*2.2)*5,cx+66,cy-26);ctx.stroke();
+  ctx.fillStyle='rgba(240,228,196,.8)';ctx.font='italic 15px Georgia';ctx.textAlign='center';
+  ctx.fillText('z',cx-52,cy-30-Math.sin(animT*1.6)*3);ctx.font='italic 19px Georgia';
+  ctx.fillText('z',cx-62,cy-46-Math.sin(animT*1.6+1)*3);
+  // dust motes in the moon shaft
+  dust.forEach(d=>{const yy=(d.y+animT*9*d.s)%640+30,xx=d.x+Math.sin(animT*d.s+d.ph)*14;
+    ctx.fillStyle='rgba(255,240,200,.35)';ctx.beginPath();ctx.arc(xx,yy,d.r,0,7);ctx.fill();});
+  // vignette
+  const v=ctx.createRadialGradient(640,360,420,640,360,820);
+  v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.5)');
+  ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+  if(hover&&S.started&&!S.escaped){ctx.strokeStyle='rgba(232,207,143,.9)';ctx.lineWidth=2.5;
+    ctx.setLineDash([7,6]);rr(hover.x,hover.y,hover.w,hover.h,12);ctx.stroke();ctx.setLineDash([]);}
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  drawRoom();drawWindow();drawPainting();drawBookshelf();drawClock();drawDoor();drawDesk();drawRug();drawExtras();
+}
+function loop(ts){animT=ts/1000;draw();
+  if(S.started&&!S.escaped){S.elapsed=(Date.now()-S.t0)/1000;
+    $('clock').textContent=fmt(S.elapsed);$('score').textContent=currentScore();}
+  requestAnimationFrame(loop);}
+
+/* ---------- hotspots + puzzle logic ---------- */
+const HOTSPOTS=[
+  {id:'books',label:'Green bookshelf',x:168,y:128,w:212,h:412},
+  {id:'painting',label:'Painting — “The Observatory”',x:392,y:116,w:202,h:196},
+  {id:'window',label:'Arched window',x:612,y:60,w:178,h:340},
+  {id:'clock',label:'Grandfather clock',x:800,y:112,w:118,h:436},
+  {id:'vent',label:'Wall vent',x:908,y:188,w:54,h:70},
+  {id:'door',label:'Conservatory door — three locks',x:944,y:100,w:196,h:448},
+  {id:'safe',label:'Wall safe',x:698,y:440,w:104,h:112},
+  {id:'desk',label:'Writing desk + drawer',x:392,y:376,w:306,h:176},
+  {id:'plant',label:'Monstera plant',x:196,y:428,w:170,h:212},
+  {id:'rug',label:'Persian rug',x:330,y:606,w:620,h:96},
+  {id:'cat',label:'Sleeping cat',x:700,y:616,w:140,h:64},
+];
+function hotspotAt(mx,my){
+  // smallest containing hotspot wins, so vent/cat beat the big regions
+  let best=null;
+  for(const h of HOTSPOTS)if(mx>=h.x&&mx<=h.x+h.w&&my>=h.y&&my<=h.y+h.h)
+    if(!best||h.w*h.h<best.w*best.h)best=h;
+  return best;
+}
+function clue(id,text){if(!S.foundClues.includes(id)){S.foundClues.push(id);toast('Journal updated 📖');}}
+
+function examineBooks(){
+  S.booksSeen=true;clue('dial','Dial order: leaf, moon, gear (green shelf).');
+  card('The Green Bookshelf',
+    `<p>Botany, astronomy, clockwork — someone shelved their whole life here. Three books on the green shelf are bound in emerald cloth, their spines stamped in gold:</p>
+     <p style="font-size:30px;text-align:center;letter-spacing:.4em">🍃 ☾ ⚙</p>
+     <p class="dim">Leaf, moon, gear — left to right, exactly as they stand. The door's symbol dial has three rings. Coincidence is not a thing in escape rooms.</p>`);
+  say('Three emerald books: leaf, moon, gear. That order matters.','Bookshelf');
+}
+function examinePainting(){
+  S.paintingSeen=true;
+  if(S.selected==='uvTorch'&&!S.uvSeen){S.uvSeen=true;S.selected=null;renderInv();sUnlock();
+    clue('keypad','Keypad code 4729 glows in UV ink on the painting.');
+    say('You sweep the UV torch across the canvas — four digits bloom in violet ink: 4 · 7 · 2 · 9. Hidden in plain sight indeed.','Painting');
+    toast('Keypad code found: 4729');return;}
+  const uvBtn={label:has('uvTorch')?'Shine the UV torch 🔦':'Shine a light on it',big:true,fn:()=>{
+    if(has('uvTorch')){S.uvSeen=true;clue('keypad','Keypad code 4729 glows in UV ink on the painting.');
+      closeOv('ovCard');sUnlock();
+      say('Under ultraviolet light, four digits bloom across the painted sky: 4 · 7 · 2 · 9. Hidden in plain sight indeed.','Painting');
+      toast('Keypad code found: 4729');}
+    else{sError();say('Ordinary light shows only paint. Whatever is hidden here needs a different kind of light.','Painting');}}};
+  card('“The Observatory, by Moonlight”',
+    `<p>A painted observatory under a painted moon. The constellations are joined by hair-thin lines, and one patch of sky looks… freshly varnished. Newer than the rest.</p>
+     ${S.uvSeen?'<p style="font-size:26px;text-align:center;color:#d9c2ff">UV ink: 4 · 7 · 2 · 9</p>':'<p class="dim">Something is written on this painting. Not in any ink daylight can see.</p>'}`,
+    [uvBtn,{label:'Step back',fn:()=>closeOv('ovCard')}]);
+}
+function examineClock(){
+  if(!S.crankIn){
+    if(has('crank')){S.crankIn=true;sCreak();
+      card('The Grandfather Clock',
+        `<p>The crank slides into the socket on the clock's flank with a satisfying <i>clunk</i>. The pendulum hangs still, waiting. The face reads exactly twelve — stopped, not broken.</p>`,
+        [{label:'Turn the crank ⚙',big:true,fn:turnCrank},{label:'Step back',fn:()=>closeOv('ovCard')}]);
+      say('Crank fitted. Now wind the old clock up.','Clock');}
+    else card('The Grandfather Clock',
+      `<p>Stopped at exactly twelve, pendulum frozen mid-swing. On its flank, an empty square socket — something used to fit here, something you turn by hand.</p>
+       <p class="dim">A crank handle, perhaps. Where would a conservatory keep one? Somewhere small, dark, and screwed shut.</p>`);
+    return;
+  }
+  if(!S.clockRunning){
+    card('The Grandfather Clock',
+      `<p>Crank fitted, spring slack. It will take a few good turns to wake ${S.clockTurns?`(${S.clockTurns} of 3 turns done)`:'the old mechanism'}.</p>`,
+      [{label:'Turn the crank ⚙',big:true,fn:turnCrank},{label:'Step back',fn:()=>closeOv('ovCard')}]);return;
+  }
+  card('The Grandfather Clock',
+    `<p>Tick. Tock. The pendulum swings, the hands stand at <b>11:47</b> — the moment this room was sealed, preserved in brass.</p>
+     <p class="dim">Four digits. The wall safe takes four digits. And the compartment at the clock's base ${has('uvTorch')?'stands empty now':'holds a UV torch'}.</p>`);
+  say('The clock says 11:47. Four digits, preserved.','Clock');
+}
+function turnCrank(){
+  S.clockTurns++;tone(220+S.clockTurns*60,.3,'triangle',.1,0,330+S.clockTurns*60);
+  if(S.clockTurns<3){say(`The spring tightens… (${S.clockTurns} of 3 turns)`,'Clock');
+    card('The Grandfather Clock',`<p><i>Click… click… click.</i> The spring resists, then yields. ${3-S.clockTurns} more turn${3-S.clockTurns>1?'s':''}.</p>`,
+      [{label:'Turn the crank ⚙',big:true,fn:turnCrank},{label:'Step back',fn:()=>closeOv('ovCard')}]);return;}
+  S.clockRunning=true;sChime();clue('safe','Clock stopped at 11:47 — safe code 1147.');
+  closeOv('ovCard');
+  say('The clock chimes four soft notes and settles at 11:47. A compartment clicks open at its base — inside, a UV torch.','Clock');
+  toast('Clock running: 11:47 · UV torch revealed');
+  setTimeout(()=>{if(!has('uvTorch'))give('uvTorch');},700);
+}
+function examineDesk(){
+  if(!S.drawerOpen){
+    if(has('ironKey')||S.selected==='ironKey'){S.drawerOpen=true;sUnlock();
+      say('The iron key turns. Inside the drawer: a screwdriver, and a torn note.','Desk');
+      give('screwdriver');setTimeout(()=>give('note'),500);
+      card('The Desk Drawer',
+        `<p>Inside: a <b>screwdriver</b> with a worn wooden handle, and a torn note in hurried pencil:</p>
+         <p style="font-style:italic;text-align:center;font-size:19px">“The moon keeps what the clock forgot.<br>Read the green shelf. Trust no daylight.”</p>`);
+    }else{sError();
+      card('The Writing Desk',
+        `<p>Parchment, ink, a magnifier, tea gone cold. The single drawer is locked — a small iron keyhole, old and stubborn.</p>
+         <p class="dim">People hide spare keys under rugs. It is practically a law of nature.</p>`);}
+    return;
+  }
+  card('The Writing Desk',
+    `<p>The drawer stands open, empty but for dust. The note's words ring in your ears: <i>the moon keeps what the clock forgot; read the green shelf; trust no daylight.</i></p>`);
+}
+function examineVent(){
+  if(S.ventOpen){say(has('crank')?'The vent gapes empty.':'Inside the vent: a crank handle!','Vent');
+    if(!has('crank'))give('crank');return;}
+  if(has('screwdriver')){S.ventOpen=true;sCreak();
+    say('Four screws, one screwdriver, thirty seconds. Behind the vent grille: a brass crank handle, hidden away.','Vent');
+    give('crank');}
+  else{sError();card('The Wall Vent',
+    `<p>A louvred vent, screwed shut with four brass screws. Something metallic glints behind the slats.</p>
+     <p class="dim">You need a screwdriver. Drawers are good places for screwdrivers. Locked drawers, even better.</p>`);}
+}
+function examineRug(){
+  if(!S.rugLifted){S.rugLifted=true;sClick();
+    say('You fold back the rug\'s corner — and there it is, exactly where a thousand escape rooms promised: a small iron key.','Rug');
+    give('ironKey');}
+  else say('Dust, floorboards, and the pale outline where the iron key lay for years.','Rug');
+}
+function examinePlant(){
+  S.plantSeen=true;
+  card('The Monstera',
+    `<p>Enormous, glossy, faintly smug. Someone waters this plant even when the room is sealed — or the plant waters itself. A brass tag in the soil reads: <i>“M. deliciosa — do not eat, do not apologise to.”</i></p>
+     <p class="dim">No key in the soil. You checked. Thoroughly. The plant judged you.</p>`);
+}
+function examineWindow(){
+  S.windowSeen=true;
+  card('The Arched Window',
+    `<p>Moonlight, rooftops, one lit tower clock far away. The glass is thick, the frame is iron, and the latch was welded shut long ago. This room's only honest exit is the door.</p>
+     <p class="dim">Still — the moon is beautiful, and it is keeping something the clock forgot…</p>`);
+}
+function examineCat(){
+  tone(392,.4,'sine',.07,0,330);setTimeout(()=>tone(330,.5,'sine',.06),260);
+  say('The cat opens one eye, assesses your escape attempt, and goes back to sleep. A tiny brass tag on its collar reads: “Professor.”','Professor the cat');
+  toast('🐈 Professor believes in you. Probably.');
+}
+function openSafe(){
+  if(S.safeOpen){say(has('brassKey')?'The safe stands open and empty.':'Inside the safe: a heavy brass key.','Safe');
+    if(!has('brassKey'))give('brassKey');return;}
+  S.safeEntry='';renderPad('safe');openOv('ovSafe');
+  say('Four digits. The clock remembers what the room forgot.','Safe');
+}
+function openDoor(){
+  renderPad('door');renderRings();renderLocks();openOv('ovDoor');
+  const open=Object.values(S.locks).filter(Boolean).length;
+  say(open===3?'All three locks are open. Push the door!':
+      `Three locks. ${open} open, ${3-open} to go. Each one wants a different answer.`,'The door');
+}
+const ACTIONS={books:examineBooks,painting:examinePainting,window:examineWindow,clock:examineClock,
+  vent:examineVent,door:openDoor,safe:openSafe,desk:examineDesk,plant:examinePlant,rug:examineRug,cat:examineCat};
+
+/* ---------- keypads + dial ---------- */
+function buildPad(elId,kind){
+  const el=$(elId);el.innerHTML='';
+  ['1','2','3','4','5','6','7','8','9','⌫','0','⏎'].forEach(k=>{
+    const b=document.createElement('button');b.textContent=k;
+    b.onclick=()=>{audio();padPress(kind,k);};el.appendChild(b);});
+}
+function renderPad(kind){
+  const entry=kind==='safe'?S.safeEntry:S.doorEntry;
+  $(kind==='safe'?'safeDisp':'doorDisp').textContent=(entry+'····').slice(0,4).split('').join(' ');
+}
+function padPress(kind,k){
+  let entry=kind==='safe'?S.safeEntry:S.doorEntry;
+  if(k==='⌫'){entry=entry.slice(0,-1);sClick();}
+  else if(k==='⏎'){submitCode(kind);return;}
+  else if(entry.length<4){entry+=k;sBeep(Number(k));}
+  if(kind==='safe')S.safeEntry=entry;else S.doorEntry=entry;
+  renderPad(kind);
+  if(entry.length===4)setTimeout(()=>submitCode(kind),260);
+}
+function submitCode(kind){
+  if(kind==='safe'){
+    if(S.safeEntry===SAFE_CODE){S.safeOpen=true;sUnlock();closeOv('ovSafe');
+      say('11:47 — the safe swings open. Inside, on green velvet: a heavy brass key.','Safe');
+      toast('Safe open 🔑');give('brassKey');}
+    else{sError();S.safeEntry='';renderPad('safe');
+      say('The safe buzzes, unimpressed. The right four digits are written somewhere in this room — in time itself.','Safe');}
+    return;
+  }
+  if(S.locks.keypad){say('The keypad lock is already open.','Door');return;}
+  if(S.doorEntry===DOOR_CODE){S.locks.keypad=true;sUnlock();renderLocks();
+    say('4-7-2-9. The keypad lock snaps open with a green flash. One down.','Door');
+    toast('Keypad lock open ✓');checkEscape();}
+  else{sError();S.doorEntry='';renderPad('door');
+    say('Red flash. Wrong code. The true one is hidden in plain sight — in ink daylight cannot see.','Door');}
+}
+function renderRings(){
+  const box=$('rings');box.innerHTML='';
+  S.dial.forEach((sym,i)=>{
+    const found=SYMBOLS.find(s=>s[0]===sym);
+    const b=document.createElement('button');b.className='ring';
+    b.innerHTML=`${found[1]}<small>${found[0]}</small>`;
+    b.title='Turn ring '+(i+1);
+    b.onclick=()=>{audio();tone(500+i*90,.12,'triangle',.08);
+      const idx=SYMBOLS.findIndex(s=>s[0]===S.dial[i]);
+      S.dial[i]=SYMBOLS[(idx+1)%SYMBOLS.length][0];renderRings();};
+    box.appendChild(b);});
+}
+$('btnDialTry').onclick=()=>{audio();
+  if(S.locks.dial){say('The dial lock is already open.','Door');return;}
+  if(S.dial.join()===DIAL_ANSWER.join()){S.locks.dial=true;sUnlock();renderLocks();
+    say('Leaf, moon, gear — the dial rings align and the second lock sighs open.','Door');
+    toast('Dial lock open ✓');checkEscape();}
+  else{sError();say('The rings grind and refuse. The green shelf remembers the order — leaf, moon… what was third?','Door');}};
+$('btnUseKey').onclick=()=>{audio();
+  if(S.locks.key){say('The brass-key lock is already open.','Door');return;}
+  if(has('brassKey')){S.locks.key=true;sUnlock();renderLocks();
+    say('The brass key turns like it was oiled yesterday. Third lock: open.','Door');
+    toast('Brass-key lock open ✓');checkEscape();}
+  else{sError();say('You have no brass key. A heavy key, kept somewhere heavy — a safe, perhaps, whose code is a moment in time.','Door');}};
+function checkEscape(){
+  if(Object.values(S.locks).every(Boolean)){
+    setTimeout(()=>{closeAll();S.escaped=true;sFanfare();sCreak();
+      const sc=currentScore(),mins=S.elapsed/60;
+      const stars=S.hints===0&&mins<8?'★★★':(S.hints<=3&&mins<14?'★★☆':'★☆☆');
+      $('endStars').textContent=stars;
+      $('endText').innerHTML=`Dawn air, wet grass, and Professor the cat trotting out behind you like he planned the whole thing.<br><br>
+        Escaped in <b>${fmt(S.elapsed)}</b> · hints used <b>${S.hints}</b> · final score <b>${sc}</b>`;
+      openOv('ovEnd');say('You are out. The conservatory keeps its secrets — most of them.','Outside');
+    },650);
+  }
+}
+
+/* ---------- objectives, hints, journal ---------- */
+function objectives(){return[
+  {done:S.rugLifted,text:'Search the room for a way into locked places'},
+  {done:S.drawerOpen,text:'Open the desk drawer'},
+  {done:S.ventOpen,text:'Get behind the wall vent'},
+  {done:S.clockRunning,text:'Wake the grandfather clock'},
+  {done:S.safeOpen,text:'Open the wall safe (the clock knows the code)'},
+  {done:S.uvSeen,text:'Read what daylight cannot see on the painting'},
+  {done:S.booksSeen,text:'Learn the symbol order from the green shelf'},
+  {done:S.locks.keypad,text:'Door lock Ⅰ — enter the keypad code'},
+  {done:S.locks.dial,text:'Door lock Ⅱ — set the symbol dial'},
+  {done:S.locks.key,text:'Door lock Ⅲ — turn the brass key'},
+  {done:S.escaped,text:'Walk out into the dawn'},
+];}
+const HINTS=[
+  ['Something in this room is hiding a small iron key.','Soft furnishings. Floor level.','Lift the corner of the Persian rug.'],
+  ['The iron key fits a lock at desk height.','One drawer, one keyhole.','Use the iron key on the desk drawer.'],
+  ['Your new tool unscrews things. Look high, near the door.','Four brass screws, something glinting behind slats.','Use the screwdriver on the wall vent.'],
+  ['The crank belongs to the tallest piece of furniture.','The clock has an empty socket on its flank.','Fit the crank to the grandfather clock and turn it three times.'],
+  ['The clock now tells a very specific time. Four digits.','11:47 — and the safe wants four digits.','Enter 1147 on the wall safe.'],
+  ['Your UV torch reveals ink daylight cannot see. Art is a good canvas.','The painting\'s sky was freshly varnished.','Shine the UV torch on the painting: 4729.'],
+  ['Three emerald books, three gold symbols, left to right.','Botany, astronomy, clockwork.','Leaf, moon, gear — from the green shelf.'],
+  ['You know a four-digit code written in glowing ink.','4 · 7 · 2 · 9, from the painting.','Enter 4729 on the door keypad.'],
+  ['Set the three dial rings to the bookshelf order.','Leaf first, gear last.','Dial: 🍃 leaf, ☾ moon, ⚙ gear — then Try the dial.'],
+  ['A heavy key for a heavy keyhole.','The brass key from the safe.','Click “Use the brass key” at the door.'],
+  ['All locks open. Push.','Seriously, just push.','Push the door.'],
+];
+function hint(){
+  if(!S.started||S.escaped)return;
+  const objs=objectives();const idx=objs.findIndex(o=>!o.done);
+  if(idx<0)return;
+  const tier=Math.min(S.hintTier[idx]||0,2);S.hintTier[idx]=tier+1;S.hints++;
+  tone(880,.2,'sine',.07);
+  card('A Whisper of a Hint',`<p>${HINTS[idx][tier]}</p>
+    <p class="dim">Hint ${tier+1} of 3 for this step · hints used: ${S.hints} (−250 score each)</p>`);
+}
+function journal(){
+  const objs=objectives();const now=objs.findIndex(o=>!o.done);
+  const lis=objs.map((o,i)=>`<li class="${o.done?'done':i===now?'now':''}">${o.done?'✓':i===now?'➤':'○'} ${o.text}</li>`).join('');
+  const clues=S.foundClues.length?`<p class="dim" style="margin-top:12px">Clues pinned: ${S.foundClues.length} · the note said: “The moon keeps what the clock forgot. Read the green shelf. Trust no daylight.”</p>`:'';
+  card('Escape Journal',`<ul class="journal">${lis}</ul>${clues}`);
+}
+function howTo(){
+  card('How to Play',
+   `<p><b>Search</b> — click anything that catches your eye: furniture, locks, the cat. Hovering names what you are looking at.</p>
+    <p><b>Gather</b> — found items land in your inventory. Click an item to hold it, then click where it belongs (most tools also work automatically when you click their target).</p>
+    <p><b>Three locks</b> — the door wants a <b>keypad code</b>, a <b>symbol-dial order</b> and a <b>brass key</b>. Each answer is hidden somewhere in this one room, and each discovery unlocks the next.</p>
+    <p><b>Stuck?</b> — <kbd>H</kbd> whispers a hint (three tiers per step, −250 score each). <kbd>J</kbd> opens your journal. Faster + fewer hints = higher score.</p>`,
+   [{label:'Begin the escape',big:true,fn:startGame},{label:'Back',fn:()=>{closeOv('ovCard');openOv('ovTitle');}}]);
+}
+
+/* ---------- input ---------- */
+function canvasPos(e){const r=cv.getBoundingClientRect();
+  return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H];}
+cv.addEventListener('mousemove',e=>{
+  const [mx,my]=canvasPos(e);hover=S.started?hotspotAt(mx,my):null;
+  cv.style.cursor=hover?'pointer':'default';
+  const tip=$('tooltip');
+  if(hover){const r=cv.getBoundingClientRect();
+    tip.textContent=hover.label;tip.style.opacity=1;
+    tip.style.left=Math.min(r.width-190,e.clientX-r.left+16)+'px';
+    tip.style.top=(e.clientY-r.top+14)+'px';}
+  else tip.style.opacity=0;
+});
+cv.addEventListener('click',e=>{
+  if(!S.started||S.escaped)return;audio();
+  const [mx,my]=canvasPos(e);const h=hotspotAt(mx,my);
+  if(!h){say('Moonlight, leaves, brass. Nothing to take there — but the room is full of things that matter.');return;}
+  sClick();ACTIONS[h.id]();
+  if(S.selected&&!['door','safe'].includes(h.id)){/* keep selection for deliberate use */}
+});
+document.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='escape'){closeAll();if(!S.started)openOv('ovTitle');return;}
+  if(!S.started&&(k==='enter'||k===' ')){startGame();return;}
+  if(k==='h')hint();else if(k==='j')journal();else if(k==='m')toggleSound();
+  else if(/^[1-6]$/.test(k)){const id=S.inv[Number(k)-1];
+    if(id){S.selected=S.selected===id?null:id;renderInv();sClick();}}
+  else if(/^[0-9]$/.test(k)){
+    if($('ovSafe').classList.contains('show'))padPress('safe',k);
+    else if($('ovDoor').classList.contains('show'))padPress('door',k);}
+});
+function toggleSound(){muted=!muted;$('btnSound').textContent=muted?'Muted (M)':'Sound (M)';
+  if(!muted){audio();sClick();}say(muted?'Silence. Even Professor approves.':'Sound on — chimes, clicks and cat.','Sound');}
+$('btnHint').onclick=()=>{audio();hint();};
+$('btnJournal').onclick=()=>{audio();journal();};
+$('btnSound').onclick=toggleSound;
+$('btnHow').onclick=()=>{audio();closeOv('ovTitle');howTo();};
+$('btnStart').onclick=()=>{audio();startGame();};
+$('btnAgain').onclick=()=>location.reload();
+
+function startGame(){
+  closeAll();S.started=true;S.t0=Date.now()-S.elapsed*1000;sChime();
+  say('Three locks on the door. A stopped clock. Start searching — the rug, the desk, the shelves. Everything is here.','The room');
+  toast('Escape the Clockwork Conservatory 🌙');
+}
+
+/* ---------- deterministic screenshot staging (?shot=…) ---------- */
+function stageShot(name){
+  S.started=true;S.t0=Date.now()-214000;S.elapsed=214;
+  if(name==='title'){S.started=false;S.elapsed=0;openOv('ovTitle');return;}
+  // mid-game room: chain half-solved, inventory full of story
+  S.rugLifted=S.drawerOpen=S.ventOpen=S.crankIn=S.clockRunning=true;S.clockTurns=3;
+  S.inv=['ironKey','screwdriver','note','uvTorch'];S.uvSeen=true;S.booksSeen=true;
+  S.foundClues=['safe','keypad','dial'];
+  say('Under ultraviolet light the painting blooms: 4 · 7 · 2 · 9. The safe still wants the clock\'s four digits — 11:47.','Painting');
+  if(name==='room'){/* as staged */}
+  else if(name==='door'){
+    S.safeOpen=true;S.inv.push('brassKey');S.locks.keypad=true;
+    S.dial=['leaf','moon','star'];S.doorEntry='4729';
+    say('Keypad open. Leaf and moon set on the dial — one ring, and the brass key, to go.','The door');
+    openDoor();renderPad('door');
+  }
+  else if(name==='end'){
+    S.safeOpen=true;S.locks={keypad:true,dial:true,key:true};S.escaped=true;S.elapsed=512;S.hints=1;
+    $('endStars').textContent='★★★';
+    $('endText').innerHTML='Dawn air, wet grass, and Professor the cat trotting out behind you like he planned the whole thing.<br><br>Escaped in <b>08:32</b> · hints used <b>1</b> · final score <b>7742</b>';
+    openOv('ovEnd');
+    say('You are out. The conservatory keeps its secrets — most of them.','Outside');
+  }
+  renderInv();renderLocks();
+  $('clock').textContent=fmt(S.elapsed);$('score').textContent=currentScore();
+}
+
+/* ---------- boot ---------- */
+buildPad('safePad','safe');buildPad('doorPad','door');
+renderInv();renderLocks();draw();
+if(SHOT)stageShot(SHOT);else openOv('ovTitle');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
